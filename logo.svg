@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="910" height="320" viewBox="0 0 910 320">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#0F766E"/>
+    </linearGradient>
+  </defs>
+  <!-- Mark: a godown (warehouse) with a gabled roof and stacked stock -->
+  <g transform="translate(40,40)">
+    <rect width="240" height="240" rx="60" fill="url(#g)"/>
+    <path d="M52 112 L120 62 L188 112" fill="none" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="72" y="124" width="96" height="20" rx="6" fill="#FFFFFF"/>
+    <rect x="72" y="154" width="96" height="20" rx="6" fill="#FFFFFF" fill-opacity="0.85"/>
+    <rect x="72" y="184" width="58" height="20" rx="6" fill="#FCD34D"/>
+  </g>
+  <!-- Wordmark -->
+  <text x="320" y="212" font-family="Inter Display, Inter, sans-serif" font-weight="700" font-size="150" letter-spacing="-6" fill="#0B1220">Godown</text>
+</svg>
