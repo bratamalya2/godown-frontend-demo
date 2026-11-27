@@ -62,7 +62,7 @@ function pickData(s: InventoryState): InventoryState {
   return out as unknown as InventoryState;
 }
 
-export const STORAGE_KEY = "godown:v1";
+export const STORAGE_KEY = "godown:v2";
 
 export const useInventory = create<Store>()(
   persist(

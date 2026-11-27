@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { ReportsView } from "@/components/reports/reports-view";
+import { SalesReport } from "@/components/reports/sales-report";
 
-export const metadata: Metadata = { title: "Reports" };
+export const metadata: Metadata = { title: "Reports · Sales" };
 
 export default function ReportsPage() {
-  return <ReportsView />;
+  return <SalesReport />;
 }

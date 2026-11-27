@@ -8,7 +8,28 @@ import { lineTotal, totals } from "@/lib/domain/money";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { useInventory } from "@/lib/store/inventory-store";
 
-const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const ONES = [
+  "",
+  "One",
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten",
+  "Eleven",
+  "Twelve",
+  "Thirteen",
+  "Fourteen",
+  "Fifteen",
+  "Sixteen",
+  "Seventeen",
+  "Eighteen",
+  "Nineteen",
+];
 const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
 
 function twoDigits(n: number): string {
@@ -49,7 +70,11 @@ function InvoiceContent({ id }: { id: string }) {
     return (
       <NotFoundState
         title="Invoice not available"
-        description={so ? "This order is still a draft. Create the invoice first." : `${id} doesn't exist in this browser's data.`}
+        description={
+          so
+            ? "This order is still a draft. Create the invoice first."
+            : `${id} doesn't exist in this browser's data.`
+        }
         action={<ButtonLink href={so ? `/sales/${so.id}` : "/sales"}>Back</ButtonLink>}
       />
     );
@@ -76,16 +101,28 @@ function InvoiceContent({ id }: { id: string }) {
           <div className="flex items-start gap-3">
             <LogoMark size={44} />
             <div className="flex flex-col">
-              <span className="text-[18px] font-bold tracking-[-0.01em] text-ink-950">Kulkarni Home Distributors</span>
-              <span className="text-small text-ink-500">Gala 14, Rahnal Logistics Park, Bhiwandi 421302, Maharashtra</span>
-              <span className="text-small text-ink-500">GSTIN 27AAKFK5521H1ZP · +91 22 4012 7788</span>
+              <span className="text-[18px] font-bold tracking-[-0.01em] text-ink-950">
+                Kulkarni Home Distributors
+              </span>
+              <span className="text-small text-ink-500">
+                Gala 14, Rahnal Logistics Park, Bhiwandi 421302, Maharashtra
+              </span>
+              <span className="text-small text-ink-500">
+                GSTIN 27AAKFK5521H1ZP · +91 22 4012 7788
+              </span>
             </div>
           </div>
           <div className="flex flex-col items-end text-right">
             <span className="caption">Tax invoice</span>
             <span className="font-mono text-[20px] font-semibold text-ink-950">{so.id}</span>
-            {so.status === "cancelled" ? <span className="mt-1 text-[13px] font-semibold text-danger uppercase">Cancelled</span> : null}
-            {so.status === "paid" ? <span className="mt-1 text-[13px] font-semibold text-success uppercase">Paid</span> : null}
+            {so.status === "cancelled" ? (
+              <span className="mt-1 text-[13px] font-semibold text-danger uppercase">
+                Cancelled
+              </span>
+            ) : null}
+            {so.status === "paid" ? (
+              <span className="mt-1 text-[13px] font-semibold text-success uppercase">Paid</span>
+            ) : null}
           </div>
         </header>
 
@@ -99,8 +136,12 @@ function InvoiceContent({ id }: { id: string }) {
           </div>
           <div className="flex flex-col gap-1">
             <span className="caption">Ship from</span>
-            <span className="text-[14px] font-medium text-ink-950">{godown.name} godown ({godown.code})</span>
-            {so.customerRef ? <span className="text-small text-ink-700">Customer ref: {so.customerRef}</span> : null}
+            <span className="text-[14px] font-medium text-ink-950">
+              {godown.name} godown ({godown.code})
+            </span>
+            {so.customerRef ? (
+              <span className="text-small text-ink-700">Customer ref: {so.customerRef}</span>
+            ) : null}
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-small sm:justify-self-end">
             <dt className="text-ink-500">Invoice date</dt>
@@ -115,11 +156,21 @@ function InvoiceContent({ id }: { id: string }) {
         <table className="mt-6 w-full border-collapse text-[14px]">
           <thead>
             <tr className="border-b border-ink-200">
-              <th scope="col" className="py-2 pr-2 text-left caption">#</th>
-              <th scope="col" className="py-2 pr-2 text-left caption">Item</th>
-              <th scope="col" className="py-2 pr-2 text-right caption">Qty</th>
-              <th scope="col" className="py-2 pr-2 text-right caption">Rate</th>
-              <th scope="col" className="py-2 text-right caption">Amount</th>
+              <th scope="col" className="py-2 pr-2 text-left caption">
+                #
+              </th>
+              <th scope="col" className="py-2 pr-2 text-left caption">
+                Item
+              </th>
+              <th scope="col" className="py-2 pr-2 text-right caption">
+                Qty
+              </th>
+              <th scope="col" className="py-2 pr-2 text-right caption">
+                Rate
+              </th>
+              <th scope="col" className="py-2 text-right caption">
+                Amount
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -135,8 +186,12 @@ function InvoiceContent({ id }: { id: string }) {
                   <td className="py-2.5 pr-2 text-right align-top tabular-nums">
                     {formatNumber(l.qty)} {item.unit}
                   </td>
-                  <td className="py-2.5 pr-2 text-right align-top tabular-nums">{formatINR(l.unitPrice)}</td>
-                  <td className="py-2.5 text-right align-top font-medium text-ink-950 tabular-nums">{formatINR(lineTotal(l))}</td>
+                  <td className="py-2.5 pr-2 text-right align-top tabular-nums">
+                    {formatINR(l.unitPrice)}
+                  </td>
+                  <td className="py-2.5 text-right align-top font-medium text-ink-950 tabular-nums">
+                    {formatINR(lineTotal(l))}
+                  </td>
                 </tr>
               );
             })}
@@ -157,12 +212,16 @@ function InvoiceContent({ id }: { id: string }) {
             <dt className="text-ink-500">SGST 9%</dt>
             <dd className="text-right tabular-nums">{formatINR(t.gst - t.gst / 2)}</dd>
             <dt className="border-t border-ink-200 pt-2 font-semibold text-ink-950">Total</dt>
-            <dd className="border-t border-ink-200 pt-2 text-right text-[18px] font-semibold text-ink-950 tabular-nums">{formatINR(t.total)}</dd>
+            <dd className="border-t border-ink-200 pt-2 text-right text-[18px] font-semibold text-ink-950 tabular-nums">
+              {formatINR(t.total)}
+            </dd>
           </dl>
         </div>
 
         <footer className="mt-10 flex flex-wrap items-end justify-between gap-6 border-t border-ink-200 pt-6 text-[12px] text-ink-500">
-          <span>This is a computer-generated invoice from Godown sample data. No signature required.</span>
+          <span>
+            This is a computer-generated invoice from Godown sample data. No signature required.
+          </span>
           <span className="text-right">
             For Kulkarni Home Distributors
             <br />

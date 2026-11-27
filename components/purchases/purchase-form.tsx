@@ -5,7 +5,14 @@ import { Info } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Hydrated, Page, PageHeader } from "@/components/layout/page";
-import { LineItemsEditor, lineIssues, newLineKey, parsePrice, parseQty, type DraftLine } from "@/components/shared/line-items-editor";
+import {
+  LineItemsEditor,
+  lineIssues,
+  newLineKey,
+  parsePrice,
+  parseQty,
+  type DraftLine,
+} from "@/components/shared/line-items-editor";
 import { TotalsList } from "@/components/shared/order-parts";
 import { POBadge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -18,7 +25,13 @@ import type { PurchaseOrder } from "@/lib/domain/types";
 import { formatDate, formatNumber, fromDateInput, toDateInput } from "@/lib/format";
 import { useInventory } from "@/lib/store/inventory-store";
 
-export function PurchaseForm({ existing, onDone }: { existing?: PurchaseOrder; onDone?: () => void }) {
+export function PurchaseForm({
+  existing,
+  onDone,
+}: {
+  existing?: PurchaseOrder;
+  onDone?: () => void;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const data = useInventory();
@@ -49,14 +62,32 @@ export function PurchaseForm({ existing, onDone }: { existing?: PurchaseOrder; o
   const [orderDate, setOrderDate] = useState(toDateInput(existing?.orderDate ?? today));
   const leadDate = (sid: string) =>
     toDateInput(addDays(today, data.suppliers[sid]?.leadTimeDays ?? 7));
-  const [expected, setExpected] = useState(existing ? toDateInput(existing.expectedDate) : initialSupplier ? leadDate(initialSupplier) : "");
+  const [expected, setExpected] = useState(
+    existing
+      ? toDateInput(existing.expectedDate)
+      : initialSupplier
+        ? leadDate(initialSupplier)
+        : "",
+  );
   const [expectedTouched, setExpectedTouched] = useState(!!existing);
   const [note, setNote] = useState(existing?.note ?? "");
   const [lines, setLines] = useState<DraftLine[]>(() =>
     existing
-      ? existing.lines.map((l) => ({ key: newLineKey(), itemId: l.itemId, qty: String(l.qty), price: String(l.unitCost) }))
+      ? existing.lines.map((l) => ({
+          key: newLineKey(),
+          itemId: l.itemId,
+          qty: String(l.qty),
+          price: String(l.unitCost),
+        }))
       : prefill
-        ? [{ key: newLineKey(), itemId: prefill.item.id, qty: String(prefill.qty), price: String(prefill.item.costPrice) }]
+        ? [
+            {
+              key: newLineKey(),
+              itemId: prefill.item.id,
+              qty: String(prefill.qty),
+              price: String(prefill.item.costPrice),
+            },
+          ]
         : [],
   );
   const [submitted, setSubmitted] = useState(false);
@@ -64,8 +95,17 @@ export function PurchaseForm({ existing, onDone }: { existing?: PurchaseOrder; o
   const [headerErr, setHeaderErr] = useState<Record<string, string>>({});
 
   const issues = lineIssues(data, lines, godownId, "purchase");
-  const parsed = lines.map((l) => ({ itemId: l.itemId, qty: parseQty(l.qty), unitCost: parsePrice(l.price) }));
-  const t = totals(parsed.map((l) => ({ qty: Number.isFinite(l.qty) ? l.qty : 0, unitCost: Number.isFinite(l.unitCost) ? l.unitCost : 0 })));
+  const parsed = lines.map((l) => ({
+    itemId: l.itemId,
+    qty: parseQty(l.qty),
+    unitCost: parsePrice(l.price),
+  }));
+  const t = totals(
+    parsed.map((l) => ({
+      qty: Number.isFinite(l.qty) ? l.qty : 0,
+      unitCost: Number.isFinite(l.unitCost) ? l.unitCost : 0,
+    })),
+  );
   const supplier = data.suppliers[supplierId];
   const godownName = data.godowns[godownId]?.name ?? "";
 
@@ -105,7 +145,9 @@ export function PurchaseForm({ existing, onDone }: { existing?: PurchaseOrder; o
         titleClassName={existing ? "font-mono" : undefined}
         badge={
           <>
-            {!existing ? <span className="font-mono text-[13px] font-medium text-ink-500">{nextId}</span> : null}
+            {!existing ? (
+              <span className="font-mono text-[13px] font-medium text-ink-500">{nextId}</span>
+            ) : null}
             <POBadge status="pending" />
           </>
         }
@@ -121,7 +163,9 @@ export function PurchaseForm({ existing, onDone }: { existing?: PurchaseOrder; o
             <Field
               label="Supplier"
               error={headerErr.supplierId}
-              hint={supplier ? `${supplier.city} · ${supplier.leadTimeDays}-day lead time` : undefined}
+              hint={
+                supplier ? `${supplier.city} · ${supplier.leadTimeDays}-day lead time` : undefined
+              }
             >
               {(p) => (
                 <Select
@@ -154,9 +198,19 @@ export function PurchaseForm({ existing, onDone }: { existing?: PurchaseOrder; o
               )}
             </Field>
             <Field label="Order date">
-              {(p) => <Input {...p} type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} />}
+              {(p) => (
+                <Input
+                  {...p}
+                  type="date"
+                  value={orderDate}
+                  onChange={(e) => setOrderDate(e.target.value)}
+                />
+              )}
             </Field>
-            <Field label="Expected delivery" hint={expectedTouched ? undefined : "Today + supplier lead time"}>
+            <Field
+              label="Expected delivery"
+              hint={expectedTouched ? undefined : "Today + supplier lead time"}
+            >
               {(p) => (
                 <Input
                   {...p}
@@ -174,10 +228,16 @@ export function PurchaseForm({ existing, onDone }: { existing?: PurchaseOrder; o
           <Card className="overflow-hidden">
             <CardHeader
               title="Items"
-              action={<span className="text-small text-ink-500">{lines.length} line{lines.length === 1 ? "" : "s"}</span>}
+              action={
+                <span className="text-small text-ink-500">
+                  {lines.length} line{lines.length === 1 ? "" : "s"}
+                </span>
+              }
             />
             {lines.length === 0 ? (
-              <p className={`px-5 pt-5 text-small ${headerErr.lines ? "text-danger" : "text-ink-500"}`}>
+              <p
+                className={`px-5 pt-5 text-small ${headerErr.lines ? "text-danger" : "text-ink-500"}`}
+              >
                 {headerErr.lines ?? "No items yet. Add the first item below."}
               </p>
             ) : null}
@@ -199,7 +259,15 @@ export function PurchaseForm({ existing, onDone }: { existing?: PurchaseOrder; o
 
           <Card className="p-5">
             <Field label="Note for supplier" optional>
-              {(p) => <Textarea {...p} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Deliver to gate 2, call before arrival" />}
+              {(p) => (
+                <Textarea
+                  {...p}
+                  rows={2}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="e.g. Deliver to gate 2, call before arrival"
+                />
+              )}
             </Field>
           </Card>
         </div>
@@ -212,19 +280,24 @@ export function PurchaseForm({ existing, onDone }: { existing?: PurchaseOrder; o
             <span>
               <b className="font-semibold">When it arrives</b>
               <br />
-              Marking it received adds {formatNumber(t.units)} units across {lines.length} item{lines.length === 1 ? "" : "s"} to {godownName}
+              Marking it received adds {formatNumber(t.units)} units across {lines.length} item
+              {lines.length === 1 ? "" : "s"} to {godownName}
               {expected ? `, expected ${formatDate(fromDateInput(expected))}` : ""}.
             </span>
           </div>
           <Button variant="primary" size="lg" onClick={submit}>
             {existing ? "Save changes" : "Create purchase order"}
           </Button>
-          <ButtonLink href={existing ? `/purchases/${existing.id}` : "/purchases"} variant="ghost" onClick={(e) => {
-            if (onDone) {
-              e.preventDefault();
-              onDone();
-            }
-          }}>
+          <ButtonLink
+            href={existing ? `/purchases/${existing.id}` : "/purchases"}
+            variant="ghost"
+            onClick={(e) => {
+              if (onDone) {
+                e.preventDefault();
+                onDone();
+              }
+            }}
+          >
             Cancel
           </ButtonLink>
         </aside>

@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { downloadCSV } from "@/lib/csv";
 import { inRange } from "@/lib/domain/dates";
 import type { Transfer } from "@/lib/domain/types";
-import { formatDate, formatNumber, formatShortDate, formatTime } from "@/lib/format";
+import { formatDate, formatINR0, formatNumber, formatShortDate, formatTime } from "@/lib/format";
 import { useNow } from "@/lib/hooks/use-now";
 import { useUrlFilters } from "@/lib/hooks/use-url-filters";
 import { useInventory } from "@/lib/store/inventory-store";
@@ -36,7 +36,9 @@ function TransfersContent() {
   const all = useMemo(() => Object.values(data.transfers), [data.transfers]);
   const godowns = Object.values(data.godowns);
   const routes = godowns.flatMap((a) =>
-    godowns.filter((b) => b.id !== a.id).map((b) => ({ value: `${a.id}>${b.id}`, label: `${a.name} → ${b.name}` })),
+    godowns
+      .filter((b) => b.id !== a.id)
+      .map((b) => ({ value: `${a.id}>${b.id}`, label: `${a.name} → ${b.name}` })),
   );
   const dateRange = rangeFromParams(range, from, to, now);
   const needle = q.toLowerCase();
@@ -50,15 +52,25 @@ function TransfersContent() {
         (data.items[t.itemId]?.sku ?? "").toLowerCase().includes(needle)),
   );
 
+  const valueOf = (t: Transfer) => t.qty * (data.items[t.itemId]?.costPrice ?? 0);
   const columns: Column<Transfer>[] = [
-    { key: "id", header: "Transfer no.", sortValue: (t) => t.id, render: (t) => <span className="font-mono text-[13px] font-medium text-ink-950">{t.id}</span> },
+    {
+      key: "id",
+      header: "Transfer no.",
+      sortValue: (t) => t.id,
+      render: (t) => <span className="font-mono text-[13px] font-medium text-ink-950">{t.id}</span>,
+    },
     {
       key: "item",
       header: "Item",
       sortValue: (t) => data.items[t.itemId]?.name ?? "",
       render: (t) => (
         <Link href={`/stock/${t.itemId}`} className="hover:[&_span:first-child]:text-brand-700">
-          <TwoLine primary={data.items[t.itemId]?.name} secondary={data.items[t.itemId]?.sku} mono />
+          <TwoLine
+            primary={data.items[t.itemId]?.name}
+            secondary={data.items[t.itemId]?.sku}
+            mono
+          />
         </Link>
       ),
     },
@@ -73,9 +85,35 @@ function TransfersContent() {
         </span>
       ),
     },
-    { key: "qty", header: "Qty", align: "right", sortValue: (t) => t.qty, render: (t) => <b className="font-semibold text-ink-950">{formatNumber(t.qty)}</b> },
-    { key: "date", header: "Date", hideBelow: "sm", sortValue: (t) => t.at, render: (t) => <TwoLine primary={formatDate(t.at)} secondary={formatTime(t.at)} /> },
-    { key: "note", header: "Note", hideBelow: "lg", className: "max-w-[280px] truncate", render: (t) => t.note || <span className="text-ink-400">—</span> },
+    {
+      key: "qty",
+      header: "Units",
+      align: "right",
+      sortValue: (t) => t.qty,
+      render: (t) => <b className="font-semibold text-ink-950">{formatNumber(t.qty)}</b>,
+    },
+    {
+      key: "value",
+      header: "Value at cost",
+      align: "right",
+      hideBelow: "md",
+      sortValue: (t) => valueOf(t),
+      render: (t) => formatINR0(valueOf(t)),
+    },
+    {
+      key: "date",
+      header: "Date",
+      hideBelow: "sm",
+      sortValue: (t) => t.at,
+      render: (t) => <TwoLine primary={formatDate(t.at)} secondary={formatTime(t.at)} />,
+    },
+    {
+      key: "note",
+      header: "Note",
+      hideBelow: "lg",
+      className: "max-w-[280px] truncate",
+      render: (t) => t.note || <span className="text-ink-400">—</span>,
+    },
   ];
 
   return (
@@ -89,8 +127,28 @@ function TransfersContent() {
               disabled={!rows.length}
               onClick={() =>
                 downloadCSV("transfers", [
-                  ["Transfer no.", "SKU", "Item", "From", "To", "Qty", "Date", "Note"],
-                  ...rows.map((t) => [t.id, data.items[t.itemId]?.sku, data.items[t.itemId]?.name, data.godowns[t.fromGodownId]?.name, data.godowns[t.toGodownId]?.name, t.qty, formatDate(t.at), t.note]),
+                  [
+                    "Transfer no.",
+                    "SKU",
+                    "Item",
+                    "From",
+                    "To",
+                    "Units",
+                    "Value at cost",
+                    "Date",
+                    "Note",
+                  ],
+                  ...rows.map((t) => [
+                    t.id,
+                    data.items[t.itemId]?.sku,
+                    data.items[t.itemId]?.name,
+                    data.godowns[t.fromGodownId]?.name,
+                    data.godowns[t.toGodownId]?.name,
+                    t.qty,
+                    valueOf(t).toFixed(2),
+                    formatDate(t.at),
+                    t.note,
+                  ]),
                 ])
               }
             >
@@ -106,10 +164,23 @@ function TransfersContent() {
       />
       <Card className="overflow-hidden">
         <FilterBar className="border-b border-ink-200">
-          <SearchInput value={q} onChange={(v) => set({ q: v })} placeholder="Transfer no., item or SKU" label="Search transfers" />
-          <FilterSelect label="Route" value={route} onChange={(v) => set({ route: v })} options={routes} />
+          <SearchInput
+            value={q}
+            onChange={(v) => set({ q: v })}
+            placeholder="Transfer no., item or SKU"
+            label="Search transfers"
+          />
+          <FilterSelect
+            label="Route"
+            value={route}
+            onChange={(v) => set({ route: v })}
+            options={routes}
+          />
           <DateRangeFilter range={range} from={from} to={to} now={now} onChange={(v) => set(v)} />
-          <ClearFilters show={!!q || route !== "all" || !!range} onClick={() => clear(["q", "route", "range", "from", "to"])} />
+          <ClearFilters
+            show={!!q || route !== "all" || !!range}
+            onClick={() => clear(["q", "route", "range", "from", "to"])}
+          />
         </FilterBar>
         <DataTable
           columns={columns}
@@ -125,12 +196,20 @@ function TransfersContent() {
           mobileRow={(t) => (
             <div className="flex items-center gap-3">
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-[14px] font-medium text-ink-950">{data.items[t.itemId]?.name}</span>
+                <span className="truncate text-[14px] font-medium text-ink-950">
+                  {data.items[t.itemId]?.name}
+                </span>
                 <span className="text-[12px] text-ink-500">
-                  <span className="font-mono">{t.id}</span> · {data.godowns[t.fromGodownId]?.name} → {data.godowns[t.toGodownId]?.name} · {formatShortDate(t.at)}
+                  <span className="font-mono">{t.id}</span> · {data.godowns[t.fromGodownId]?.name} →{" "}
+                  {data.godowns[t.toGodownId]?.name} · {formatShortDate(t.at)}
                 </span>
               </div>
-              <b className="font-semibold text-ink-950 tabular-nums">{t.qty}</b>
+              <span className="flex flex-col items-end">
+                <b className="font-semibold text-ink-950 tabular-nums">{t.qty}</b>
+                <span className="text-[12px] text-ink-500 tabular-nums">
+                  {formatINR0(valueOf(t))}
+                </span>
+              </span>
             </div>
           )}
           empty={
@@ -138,11 +217,24 @@ function TransfersContent() {
               icon={ArrowLeftRight}
               title="No transfers yet"
               description="Move stock between Bhiwandi and Andheri. Both sides are recorded in each item's history."
-              action={<Button variant="primary" onClick={() => openTransfer()}>New transfer</Button>}
+              action={
+                <Button variant="primary" onClick={() => openTransfer()}>
+                  New transfer
+                </Button>
+              }
             />
           }
           noResults={
-            <EmptyState icon={SearchX} title="No transfers match" description="Try another item or route." action={<Button onClick={() => clear(["q", "route", "range", "from", "to"])}>Clear filters</Button>} />
+            <EmptyState
+              icon={SearchX}
+              title="No transfers match"
+              description="Try another item or route."
+              action={
+                <Button onClick={() => clear(["q", "route", "range", "from", "to"])}>
+                  Clear filters
+                </Button>
+              }
+            />
           }
         />
       </Card>

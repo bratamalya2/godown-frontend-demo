@@ -62,12 +62,12 @@ const weekdayFmt = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone:
 
 /** "23 Nov 2026" */
 export function formatDate(d: string | Date): string {
-  return dateFmt.format(new Date(d));
+  return dateFmt.format(new Date(d)).replace("Sept", "Sep");
 }
 
 /** "23 Nov" */
 export function formatShortDate(d: string | Date): string {
-  return shortFmt.format(new Date(d));
+  return shortFmt.format(new Date(d)).replace("Sept", "Sep");
 }
 
 /** "4:12 PM" */

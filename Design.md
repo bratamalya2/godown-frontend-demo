@@ -52,15 +52,15 @@ Each status has a text, background and border shade. Status is **always** shown 
 
 | Status | Text | Bg | Used for |
 |---|---|---|---|
-| Success | `#15803D` | `#F0FDF4` | In stock, Received, Paid |
+| Success | `#15803D` | `#F0FDF4` | Healthy, Received, Paid, On time |
 | Warning | `#B45309` | `#FFFBEB` | Low stock, Pending, Late |
 | Danger | `#BE123C` | `#FFF1F2` | Out of stock, Overdue, errors |
-| Info | `#1D4ED8` | `#EFF6FF` | Invoiced, Transfers |
+| Info | `#1D4ED8` | `#EFF6FF` | Invoiced, Overstock, Transfers |
 | Neutral | `#475569` | `#F1F5F9` | Draft, Cancelled |
 
 ### 3.4 Charts
 
-Sales `#0D9488` (brand-600), Purchases `#6366F1`, comparison/previous period `#CBD5E1`. Max three series per chart.
+Chart colours have their own rules. See **§8 Data visualisation**.
 
 All text/background pairs meet **WCAG AA** (4.5:1 for text, 3:1 for UI elements and large text).
 
@@ -120,7 +120,9 @@ lucide-react, 1.5 px stroke. 16 px in tables, buttons and badges; 20 px in nav; 
 | Transfers | `ArrowLeftRight` |
 | Customers | `Users` |
 | Suppliers | `Truck` |
-| In stock / Low / Out | `CircleCheck` / `TriangleAlert` / `CircleX` |
+| Healthy / Overstock / Low / Out | `CircleCheck` / `Package` / `TriangleAlert` / `CircleX` |
+| Late / Overdue | `Clock` |
+| Trend up | `TrendingUp` |
 
 ## 7. Components
 
@@ -162,9 +164,103 @@ Match the final layout (tile shapes, table rows), `ink-100` with a slow shimmer.
 Bottom-right, white, `shadow-md`, icon by type, 4 s auto-dismiss; include a link when relevant ("Received PO-2041 · View stock").
 
 ### Stock level bar
-6 px tall, `radius-full`, `ink-100` track. Fill width = qty / (minLevel × 2), capped at 100%; colour by status. A 1 px tick marks the minimum level.
+6 px tall, `radius-full`, `ink-100` track. Fill width = qty / (reorder point × 2), capped at 100%; colour by health. A 1 px `ink-400` tick at 50% marks the reorder point.
 
-## 8. Patterns
+### Cover bar
+4 px tall, under "N days" in the Cover column. Scale 0–60 days. Colour: < 8 days danger, < 15 days warning, > 90 days info (overstock), otherwise success.
+
+### Class badge (ABC)
+**A**: solid `brand-700` with white text. **B**: neutral badge. **C**: `ink-50` with an `ink-200` border and `ink-500` text. The letter is always shown.
+
+### Briefing strip
+One bordered card split into up to 3 equal cells with 1 px dividers. Each cell has a 36 px tinted icon square (danger, warning or info), a bold 14 px headline that states the problem, and one 13 px sentence giving the number and the consequence. The whole cell is a link. On mobile only the top alert shows, with "1 of 3".
+
+### Insight note
+Sits under a chart. `radius-lg` box, 12–14 px padding, tinted by tone (info blue, warning amber, success green), 13/19 text, at most 2 sentences, key figure in bold. At most one per chart.
+
+## 8. Data visualisation
+
+Charts follow one rule: **each chart answers a question the user has.** The question goes in the subtitle ("How long stock has waited"), and the chart shows the answer.
+
+### 8.1 Picking the form
+
+| Question | Form | Where |
+|---|---|---|
+| Is it going up or down? | **Sparkline** (8 points, last point dotted), no axes | KPI tiles |
+| How is the total split? | **100% stacked bar** with 2 px gaps + legend showing ₹ and % | Value by category/godown, aging, receivables, spend |
+| How many items are in each state? | **Donut** (≤ 4 segments) with the total in the centre | Stock health |
+| What changed between two totals? | **Waterfall**, with the value on every bar and the axis start stated | Stock-value change |
+| How do two series compare each week? | **Grouped bars**, 2 series max | Sales vs purchases |
+| How has a level moved over time? | **Step line** with a reorder-point band and event markers; a dashed segment for projections | Item stock level |
+| When does it happen? | **Heatmap** (weekday × week), one-hue ramp, value printed in every cell | Sales by weekday |
+| Which few items matter most? | **Pareto**: ranked bars + running-total line + 70% reference + A/B/C bands | ABC analysis |
+| Who is meeting the target? | **Target bars**: one bar per row with a 2 px `ink-950` target tick and the value on the right | Supplier on-time, turnover, margin |
+| What's coming and when? | **Timeline**: day grid, "Today" line, one marker per PO | Arrivals |
+| Where did stock move? | **Flow**: two godown boxes, arrows sized by units | Transfers |
+| Just one number? | **Stat tile**, not a chart | KPIs |
+
+Never: dual y-axes, 3D, pie charts with more than 4 slices, a chart that only repeats a single number.
+
+### 8.2 Colour
+
+Colour comes **after** the form, and each colour has one job.
+
+**Categorical** (identity, e.g. category). Fixed order, never cycled, never reassigned by rank:
+
+| Slot | Category | Hex |
+|---|---|---|
+| 1 | Cookware | `#0D9488` |
+| 2 | Appliances | `#F47230` |
+| 3 | Storage | `#6366F1` |
+| 4 | Tableware | `#EE7FAC` |
+| 5 | Cleaning | `#257DE0` |
+
+Stacked bars always draw categories in this order, so this exact order was run through a colour-blind safety validator. It passed the lightness band, chroma floor, adjacent-pair colour-blind separation (worst ΔE 11.0) and normal-vision separation (worst 26.9). An earlier order placed indigo next to blue and **failed** (ΔE 8.0 even for full colour vision), so do not reorder the slots without re-running the check. Slots 2 and 4 (orange, pink) are below 3:1 contrast on white, so any chart using them **must also print its values** (legend with ₹ and %, or labels).
+
+**Godowns:** Bhiwandi `#0D9488`, Andheri `#6366F1`, everywhere, including card top borders.
+
+**Series:** Sales `#0D9488`, Purchases `#6366F1`, previous period `#CBD5E1`.
+
+**Sequential** (magnitude: heatmap, ABC bands) is one hue only, teal, light → dark: `#F0FDFA` `#CCFBF1` `#99F6E4` `#5EEAD4` `#2DD4BF` `#0F766E`. Cells in the darkest step use white text; all others use ink.
+
+**Status is reserved.** Green `#16A34A`, amber `#F59E0B`, rose `#E11D48` and blue `#2563EB` are used **only** for health, lateness and risk (Healthy / Low / Out / Overstock, on time / late). They are never used as "series 4". In charts they always appear with an icon and label (badges, legends) and never carry meaning alone.
+
+**Text never takes series colours.** Values and labels use the ink scale; the coloured mark next to them carries identity.
+
+### 8.3 Anatomy
+
+- **Card:** `h2` title → 13 px `ink-500` subtitle (what is measured, units, period) → legend (if 2+ series) → chart → optional insight note.
+- **Marks:** bars ≤ 22 px wide with 4 px rounded tops, anchored to the baseline; stacked segments 2 px apart; lines 2 px; markers ≥ 10 px with a 2 px white ring.
+- **Axes and grid:** 12 px `ink-500` labels; dashed `ink-200` gridlines, solid baseline; at most 3 y-axis labels. Show only the labels the chart needs.
+- **Direct labels:** use them where they fit (waterfall values, heatmap cells, target-bar values). Never put a number on every point of a line.
+- **Legends:** always present for 2+ series. Swatches are 10 px with radius 3 px. Legends for split bars show value and % in tabular figures.
+- **Money:** chart axes and tiles may use lakh short form (₹2.5L); tooltips and tables use full figures.
+
+### 8.4 Interaction and access
+
+- **Hover and focus:** every bar, segment, cell and marker shows a tooltip with label, exact value and period (e.g. "Sales, week of 16 Nov: ₹221K"). Hit areas are larger than the mark. Lines get a crosshair.
+- **Text alternative:** every chart has an `aria-label` that states the takeaway, not just "chart", plus a **View as table** toggle in its card.
+- **Colour-blind and print:** status is never colour alone, and categorical charts print values. Forced-colours mode falls back to borders and labels.
+- **Motion:** bars grow in for 300 ms on first view only; none with `prefers-reduced-motion`.
+
+### 8.5 Chart tokens
+
+```css
+@theme {
+  --color-chart-1: #0D9488; /* Cookware · Bhiwandi · Sales */
+  --color-chart-2: #F47230; /* Appliances */
+  --color-chart-3: #6366F1; /* Storage · Andheri · Purchases */
+  --color-chart-4: #EE7FAC; /* Tableware */
+  --color-chart-5: #257DE0; /* Cleaning */
+  --color-chart-prev: #CBD5E1;
+  --color-seq-1: #F0FDFA; --color-seq-2: #CCFBF1; --color-seq-3: #99F6E4;
+  --color-seq-4: #5EEAD4; --color-seq-5: #2DD4BF; --color-seq-6: #0F766E;
+  --color-status-good: #16A34A; --color-status-warn: #F59E0B;
+  --color-status-bad: #E11D48;  --color-status-info: #2563EB;
+}
+```
+
+## 9. Patterns
 
 - **Page header:** breadcrumb (detail pages) → `h1` + count → primary action on the right.
 - **List → detail:** clicking a row opens a full detail page; back link returns with filters intact (URL state).
@@ -172,9 +268,11 @@ Bottom-right, white, `shadow-md`, icon by type, 4 s auto-dismiss; include a link
 - **Destructive actions:** require confirmation; text states exactly what changes.
 - **Inline validation:** on blur and on submit; never block typing.
 - **Dates:** "23 Nov 2026"; relative ("2h ago") only in activity feeds, with the full date on hover.
+- **Tell, then show:** lead with the conclusion in words (briefing, insight note, "~4 days"), then the chart that backs it up.
+- **Every number links:** a KPI, alert or chart segment opens the filtered list behind it.
 - **Money:** "₹1,24,500.00" in documents; "₹1.25L" allowed only in KPI tiles and chart axes.
 
-## 9. Motion
+## 10. Motion
 
 | Interaction | Duration | Easing |
 |---|---|---|
@@ -186,7 +284,7 @@ Bottom-right, white, `shadow-md`, icon by type, 4 s auto-dismiss; include a link
 
 Honour `prefers-reduced-motion`: disable slides, scales and count-ups.
 
-## 10. Accessibility
+## 11. Accessibility
 
 - AA contrast for all text; focus ring visible on every interactive element.
 - Full keyboard path: Tab order follows layout; `Esc` closes overlays; `⌘K` opens command palette; `/` focuses search.
@@ -195,11 +293,11 @@ Honour `prefers-reduced-motion`: disable slides, scales and count-ups.
 - Icons-only buttons have `aria-label`; status badges include text.
 - Hit targets ≥ 32 × 32 px (≥ 44 px on touch).
 
-## 11. Voice and microcopy
+## 12. Voice and microcopy
 
-Plain, short, specific. Use verbs on buttons ("Mark as received", not "Submit"). Say what happened ("Invoice SO-1087 created"), not "Success!". Errors say what to do next ("Only 6 left in Bhiwandi. Reduce the quantity or transfer stock.").
+Plain, short, specific. Use verbs on buttons ("Mark as received", not "Submit"). Say what happened ("Invoice SO-1087 created"), not "Success!". Errors say what to do next ("Only 6 left in Bhiwandi. Reduce the quantity or transfer stock."). Insights state a fact, then a consequence or action ("Lakshmi Glassware is on time 40% of the time. Order glassware 3 days earlier."), and never use hype.
 
-## 12. Tailwind tokens (excerpt)
+## 13. Tailwind tokens (excerpt)
 
 ```css
 @import "tailwindcss";

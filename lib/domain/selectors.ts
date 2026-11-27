@@ -8,10 +8,14 @@ import {
   startOfMonthIST,
   startOfWeekIST,
 } from "./dates";
+import { abcClasses, coverInfo, health as healthOf } from "./analytics";
+import { now as clockNow } from "./clock";
 import { grandTotal, round2, subtotal } from "./money";
 import { onOrderQty, pendingPOsForItem, statusFor, suggestedReorderQty, totalQty } from "./stock";
 import type {
+  AbcClass,
   Category,
+  HealthStatus,
   ID,
   InventoryState,
   Item,
@@ -60,9 +64,17 @@ export interface ItemRow {
   status: StockStatus;
   value: number;
   shortfall: number;
+  /** Healthy · Overstock · Low · Out (analytics.health) */
+  health: HealthStatus;
+  /** days of cover at the 28-day pace; null = no recent sales */
+  cover: number | null;
+  /** units a day, last 28 days */
+  rate: number;
+  cls: AbcClass;
 }
 
-export function itemRow(s: InventoryState, item: Item, scope: Scope = "all"): ItemRow {
+export function itemRow(s: InventoryState, item: Item, scope: Scope = "all", now: Date = clockNow()): ItemRow {
+  const info = coverInfo(s, item.id, now);
   const byGodown: Record<ID, number> = {};
   for (const g of Object.keys(s.godowns)) byGodown[g] = s.stock[item.id]?.[g] ?? 0;
   const total = totalQty(s, item.id);
@@ -76,11 +88,22 @@ export function itemRow(s: InventoryState, item: Item, scope: Scope = "all"): It
     status: statusFor(total, item.minLevel),
     value: round2(scopedQty * item.costPrice),
     shortfall: item.minLevel - total,
+    health: healthOf(s, item.id, now),
+    cover: info.cover,
+    rate: info.rate,
+    cls: abcClasses(s, now)[item.id] ?? "C",
   };
 }
 
-export function itemRows(s: InventoryState, scope: Scope = "all"): ItemRow[] {
-  return Object.values(s.items).map((i) => itemRow(s, i, scope));
+export function itemRows(s: InventoryState, scope: Scope = "all", now: Date = clockNow()): ItemRow[] {
+  return Object.values(s.items).map((i) => itemRow(s, i, scope, now));
+}
+
+/** Out first, then by days of cover (shortest first), then name — the "Needs reordering" order. */
+export function compareCover(a: ItemRow, b: ItemRow): number {
+  const ca = a.total === 0 ? -1 : (a.cover ?? Infinity);
+  const cb = b.total === 0 ? -1 : (b.cover ?? Infinity);
+  return ca - cb || a.item.name.localeCompare(b.item.name);
 }
 
 const STATUS_RANK: Record<StockStatus, number> = { out: 0, low: 1, in: 2 };
@@ -99,10 +122,11 @@ export interface LowStockAlert extends ItemRow {
   pendingPO?: PurchaseOrder;
 }
 
-export function lowStockAlerts(s: InventoryState): LowStockAlert[] {
-  return itemRows(s)
+/** Low and Out items, sorted Out first, then by days of cover (Functional.md FR-14). */
+export function lowStockAlerts(s: InventoryState, now: Date = clockNow()): LowStockAlert[] {
+  return itemRows(s, "all", now)
     .filter((r) => r.status !== "in")
-    .sort(compareUrgency)
+    .sort(compareCover)
     .map((r) => ({
       ...r,
       suggestedQty: suggestedReorderQty(s, r.item.id),
@@ -119,6 +143,8 @@ export function stockTotals(s: InventoryState, scope: Scope = "all") {
     low: rows.filter((r) => r.status === "low").length,
     out: rows.filter((r) => r.status === "out").length,
     in: rows.filter((r) => r.status === "in").length,
+    healthy: rows.filter((r) => r.health === "healthy").length,
+    overstock: rows.filter((r) => r.health === "overstock").length,
   };
 }
 

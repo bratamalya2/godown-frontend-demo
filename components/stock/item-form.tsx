@@ -60,7 +60,7 @@ function ItemFormContent({ id }: { id?: string }) {
     if (form.costPrice === "" || !(cost >= 0)) errs.costPrice = "Enter a valid amount.";
     if (form.sellPrice === "" || !(sell >= 0)) errs.sellPrice = "Enter a valid amount.";
     if (form.minLevel === "" || !Number.isInteger(Number(form.minLevel)) || Number(form.minLevel) < 0)
-      errs.minLevel = "Minimum level must be a whole number.";
+      errs.minLevel = "Reorder point must be a whole number.";
     setErrors(errs);
     if (Object.values(errs).some(Boolean)) return;
 
@@ -127,7 +127,11 @@ function ItemFormContent({ id }: { id?: string }) {
           >
             {(p) => <Input {...p} inputMode="decimal" className="text-right tabular-nums" value={form.sellPrice} onChange={upd("sellPrice")} placeholder="0.00" />}
           </Field>
-          <Field label="Minimum level" error={errors.minLevel} hint="Across all godowns. At or below this, the item shows as Low stock.">
+          <Field
+            label="Reorder point"
+            error={errors.minLevel}
+            hint="Across all godowns. At or below this the item shows as Low stock. Rule of thumb: units sold a day × supplier lead time + a small buffer."
+          >
             {(p) => <Input {...p} inputMode="numeric" className="text-right tabular-nums" value={form.minLevel} onChange={upd("minLevel")} placeholder="0" />}
           </Field>
           <Field label="Preferred supplier" hint="Used by Reorder">

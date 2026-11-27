@@ -148,9 +148,7 @@ export function applyMovement(s: InventoryState, m: MovementInput): Result {
     next = logActivity(next, {
       kind: "item_low",
       message:
-        statusAfter === "out"
-          ? `${item.name} is out of stock (min ${item.minLevel})`
-          : `${item.name} is low on stock · ${totalAfter} left, min ${item.minLevel}`,
+        statusAfter === "out" ? `${item.name} is out of stock` : `${item.name} reached its reorder point`,
       refType: "ITEM",
       refId: item.id,
       at: m.at,

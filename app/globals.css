@@ -39,6 +39,26 @@
   --color-chart-purchases: #6366f1;
   --color-chart-compare: #cbd5e1;
 
+  /* Design.md §8.5 — categorical slots (Cookware · Bhiwandi · Sales … Cleaning), fixed order */
+  --color-chart-1: #0d9488;
+  --color-chart-2: #f47230;
+  --color-chart-3: #6366f1;
+  --color-chart-4: #ee7fac;
+  --color-chart-5: #257de0;
+  --color-chart-prev: #cbd5e1;
+  /* sequential teal ramp (heatmap, ABC bands) */
+  --color-seq-1: #f0fdfa;
+  --color-seq-2: #ccfbf1;
+  --color-seq-3: #99f6e4;
+  --color-seq-4: #5eead4;
+  --color-seq-5: #2dd4bf;
+  --color-seq-6: #0f766e;
+  /* status marks in charts — reserved for health, lateness and risk */
+  --color-status-good: #16a34a;
+  --color-status-warn: #f59e0b;
+  --color-status-bad: #e11d48;
+  --color-status-info: #2563eb;
+
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;

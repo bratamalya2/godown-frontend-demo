@@ -345,7 +345,7 @@ export function AdjustDialog() {
               ) : (
                 <>
                   {godownName}: {current} → <b>{result}</b> {item.unit}. Total {formatNumber(newTotal)}
-                  {newStatus === "out" ? " · will be out of stock" : newStatus === "low" ? ` · at or below minimum (${item.minLevel})` : ""}.
+                  {newStatus === "out" ? " · will be out of stock" : newStatus === "low" ? ` · at or below the reorder point (${item.minLevel})` : ""}.
                 </>
               )}
             </span>

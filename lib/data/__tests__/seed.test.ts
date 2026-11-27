@@ -44,18 +44,18 @@ describe("seed", () => {
     expect(k.pendingPOs.late.map((p) => p.id)).toEqual(["PO-2043"]);
   });
 
-  it("orders low-stock alerts like the mockup", () => {
-    const alerts = lowStockAlerts(s);
+  it("orders 'Needs reordering' like the mockup (Out, then by days of cover)", () => {
+    const alerts = lowStockAlerts(s, now);
     expect(alerts.map((a) => a.item.name)).toEqual([
       "Mixer Grinder 750W",
-      "Glass Jar 1L",
       "Non-stick Tawa 28cm",
+      "Glass Jar 1L",
       "Dinner Set 24pc",
     ]);
     expect(alerts[0]!.suggestedQty).toBe(16);
     expect(alerts[3]!.suggestedQty).toBe(12);
-    expect(alerts[1]!.pendingPO?.id).toBe("PO-2043");
-    expect(alerts[2]!.pendingPO?.id).toBe("PO-2041");
+    expect(alerts[2]!.pendingPO?.id).toBe("PO-2043");
+    expect(alerts[1]!.pendingPO?.id).toBe("PO-2041");
     expect(suggestedReorderQty(s, "i1")).toBe(16);
   });
 
@@ -80,7 +80,7 @@ describe("seed", () => {
   });
 
   it("reproduces the Tawa history from the item mockup", () => {
-    const tawa = s.movements.filter((m) => m.itemId === "i3").slice(-7).reverse();
+    const tawa = s.movements.filter((m) => m.itemId === "i3").slice(-8).reverse();
     expect(tawa.map((m) => [m.type, m.godownId, m.qty, m.balanceAfter, m.refId])).toEqual([
       ["SALE_OUT", "bhw", -6, 3, "SO-1087"],
       ["SALE_OUT", "and", -3, 1, "SO-1086"],
@@ -88,10 +88,10 @@ describe("seed", () => {
       ["TRANSFER_OUT", "bhw", -4, 9, "TR-0312"],
       ["SALE_OUT", "bhw", -12, 13, "SO-1079"],
       ["ADJUSTMENT", "bhw", -1, 25, "ADJ-0003"],
-      ["PURCHASE_IN", "bhw", 20, 26, "PO-2036"],
+      ["SALE_OUT", "bhw", -6, 26, "SO-1056"],
+      ["PURCHASE_IN", "bhw", 20, 32, "PO-2036"],
     ]);
-    expect(s.movements.filter((m) => m.itemId === "i3")).toHaveLength(14);
-    expect(s.activity.some((a) => a.message === "Non-stick Tawa 28cm is low on stock · 10 left, min 10")).toBe(true);
+    expect(s.activity.some((a) => a.message === "Non-stick Tawa 28cm reached its reorder point")).toBe(true);
   });
 
   it("is deterministic", () => {

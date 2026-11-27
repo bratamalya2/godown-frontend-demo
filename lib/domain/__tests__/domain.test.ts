@@ -17,8 +17,8 @@ function base(): InventoryState {
       b: { id: "b", sku: "B-1", name: "Jar", category: "Storage", unit: "pcs", costPrice: 20, sellPrice: 30, minLevel: 5, preferredSupplierId: "s1" },
     },
     godowns: {
-      g1: { id: "g1", code: "G1", name: "Bhiwandi", city: "Bhiwandi", label: "Main godown" },
-      g2: { id: "g2", code: "G2", name: "Andheri", city: "Mumbai", label: "City godown" },
+      g1: { id: "g1", code: "G1", name: "Bhiwandi", city: "Bhiwandi", label: "Main godown", kind: "Main", region: "Thane district", capacityUnits: 1400, inCharge: "Imran Shaikh" },
+      g2: { id: "g2", code: "G2", name: "Andheri", city: "Mumbai", label: "City godown", kind: "City", region: "Mumbai", capacityUnits: 500, inCharge: "Sunil Patil" },
     },
     customers: { c1: { id: "c1", name: "Sharma Home Store", contact: "", phone: "", city: "Thane", gstin: "", creditDays: 15 } },
     suppliers: { s1: { id: "s1", name: "Shree Metal Works", contact: "", phone: "", city: "Rajkot", gstin: "", leadTimeDays: 8 } },
@@ -52,14 +52,14 @@ describe("applyMovement", () => {
     expect(r.state.movements.at(-1)).toMatchObject({ qty: -2, balanceAfter: 10, refId: "SO-1" });
   });
 
-  it("logs 'goes low' only on the In → Low transition", () => {
+  it("logs 'reached its reorder point' only on the In → Low transition", () => {
     const m = (s: InventoryState, qty: number) =>
       ok(applyMovement(s, { itemId: "a", godownId: "g1", qty, type: "SALE_OUT", ref: { type: "SO", id: "x" }, at: NOW.toISOString() })).state;
     let s = m(base(), -1); // 12 → 11, still in
     expect(s.activity.filter((a) => a.kind === "item_low")).toHaveLength(0);
     s = m(s, -1); // 11 → 10 (= min) → low
     expect(s.activity.filter((a) => a.kind === "item_low")).toHaveLength(1);
-    expect(s.activity.at(-1)!.message).toContain("10 left, min 10");
+    expect(s.activity.at(-1)!.message).toContain("reached its reorder point");
     s = m(s, -3); // still low
     expect(s.activity.filter((a) => a.kind === "item_low")).toHaveLength(1);
   });

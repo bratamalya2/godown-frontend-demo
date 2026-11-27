@@ -179,3 +179,34 @@ export function InfoBlock({ label, children, sub }: { label: string; children: R
     </div>
   );
 }
+
+/* ---------------- Cover bar (Design.md §7) ---------------- */
+
+/** 4 px bar on a 0–60 day scale: < 8 danger, < 15 warning, > 90 info (overstock), else success. */
+export function coverTone(days: number | null): "danger" | "warning" | "info" | "success" | "neutral" {
+  if (days === null) return "info";
+  if (days < 8) return "danger";
+  if (days < 15) return "warning";
+  if (days > 90) return "info";
+  return "success";
+}
+
+const COVER_FILL = { danger: "bg-status-bad", warning: "bg-status-warn", info: "bg-status-info", success: "bg-status-good", neutral: "bg-ink-400" } as const;
+
+export function CoverBar({ days, out, className }: { days: number | null; out?: boolean; className?: string }) {
+  const tone = out ? "danger" : coverTone(days);
+  const pct = out ? 0 : days === null ? 100 : Math.min(100, (days / 60) * 100);
+  return (
+    <div className={cn("h-1 rounded-full bg-ink-100", className)} aria-hidden>
+      <div className={cn("h-1 rounded-full", COVER_FILL[tone])} style={{ width: `${Math.max(out ? 0 : 4, pct)}%` }} />
+    </div>
+  );
+}
+
+/** "~4 days", "120+ days", "No recent sales" */
+export function formatCover(days: number | null): string {
+  if (days === null) return "No recent sales";
+  if (days >= 365) return "365+ days";
+  const d = Math.round(days);
+  return d <= 1 ? "~1 day" : `~${d} days`;
+}

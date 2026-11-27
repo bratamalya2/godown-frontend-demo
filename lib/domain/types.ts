@@ -8,7 +8,8 @@ export type ISODate = string;
 
 export type Unit = "pcs" | "box" | "set";
 export type Category = "Cookware" | "Storage" | "Appliances" | "Tableware" | "Cleaning";
-export const CATEGORIES: Category[] = ["Cookware", "Storage", "Appliances", "Tableware", "Cleaning"];
+/** Fixed order (Design.md §8.2) — stacked bars and legends always draw categories in this order. */
+export const CATEGORIES: Category[] = ["Cookware", "Appliances", "Storage", "Tableware", "Cleaning"];
 
 export interface Item {
   id: ID;
@@ -18,7 +19,10 @@ export interface Item {
   unit: Unit;
   costPrice: number;
   sellPrice: number;
+  /** The reorder point (Business.md §1). The UI calls it "reorder point". */
   minLevel: number;
+  /** Buffer used when explaining / suggesting the reorder point; defaults to ceil(rate × 2). */
+  safetyStock?: number;
   preferredSupplierId: ID;
 }
 
@@ -29,6 +33,13 @@ export interface Godown {
   city: string;
   /** e.g. "Main godown", "City godown" */
   label: string;
+  /** Badge text: "Main" | "City" */
+  kind: string;
+  /** e.g. "Thane district" */
+  region: string;
+  /** Space in units (Business.md §7.4 — space used = units ÷ capacity) */
+  capacityUnits: number;
+  inCharge: string;
 }
 
 export interface Customer {
@@ -202,4 +213,10 @@ export interface InventoryState {
   counters: Counters;
 }
 
+/** Quantity-only status used by domain rules (reorder-point crossing). */
 export type StockStatus = "in" | "low" | "out";
+
+/** Item health (Business.md §7.2), checked in order: Out → Low → Overstock → Healthy. */
+export type HealthStatus = "out" | "low" | "overstock" | "healthy";
+
+export type AbcClass = "A" | "B" | "C";

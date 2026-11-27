@@ -13,7 +13,7 @@ How Godown is built. The guiding idea: **business rules in pure functions, state
 | Styling | **Tailwind CSS v4** | Required; design tokens via `@theme` |
 | UI primitives | **shadcn/ui** on **Radix** | Accessible dialogs, menus, popovers; code we own and restyle |
 | State | **Zustand** + `persist` middleware | Tiny, no boilerplate, persists to `localStorage` |
-| Charts | **Recharts** | Simple, composable, good enough for 3–4 charts |
+| Charts | **Recharts** + a small in-house **chart kit** | Recharts for axis-based charts (lines, bars, step line). Plain Tailwind and SVG components for bars, donut, heatmap and timeline. They are small, themeable and accessible, and need no extra library. |
 | Icons | **lucide-react** | Consistent 1.5px stroke set |
 | Dates | **date-fns** | Tree-shakeable, simple |
 | Toasts | **sonner** | Polished defaults |
@@ -62,12 +62,15 @@ godown/
 │       │   ├── page.tsx           # list
 │       │   ├── new/page.tsx
 │       │   └── [id]/page.tsx      # detail (+ ?edit)
-│       ├── purchases/  (same shape)
 │       ├── stock/
 │       │   ├── page.tsx
 │       │   └── [id]/page.tsx      # item detail + history
-│       ├── reports/page.tsx       # ?tab=stock|sales|purchases
-│       ├── godowns/[[...id]]/page.tsx
+│       ├── purchases/  (same shape as sales; list adds arrivals timeline + supplier bars)
+│       ├── reports/
+│       │   ├── page.tsx           # Sales (default tab)
+│       │   ├── stock/page.tsx
+│       │   └── purchases/page.tsx
+│       ├── godowns/[[...id]]/page.tsx   # cards, transfer flow, per-godown stock
 │       ├── transfers/page.tsx
 │       ├── customers/[[...id]]/page.tsx
 │       └── suppliers/[[...id]]/page.tsx
@@ -79,7 +82,11 @@ godown/
 │   ├── sales/         sales-table, sales-form, sales-status-badge, invoice-print
 │   ├── purchases/     purchase-table, purchase-form, receive-dialog
 │   ├── stock/         item-table, item-detail, movement-table, adjust-dialog
-│   ├── reports/       date-range, stock-report, sales-report, purchase-report
+│   ├── reports/       report-header, date-range, sales-report, stock-report, purchase-report
+│   ├── charts/        sparkline, stacked-bar, donut, grouped-bars, step-line,
+│   │                  waterfall, heatmap, pareto, target-bars, timeline, flow,
+│   │                  chart-card (title + subtitle + legend + note + table view)
+│   ├── insights/      briefing-strip, insight-note
 │   └── shared/        line-items-editor, totals-panel, status-timeline,
 │                      confirm-dialog, filter-bar
 ├── lib/
@@ -91,6 +98,10 @@ godown/
 │   │   ├── transfers.ts     # transfer, adjust
 │   │   ├── money.ts         # lineTotal, subtotal, gst, grandTotal
 │   │   ├── selectors.ts     # dashboard KPIs, low stock, report aggregates
+│   │   ├── analytics.ts     # daily rate, cover, reorder point, health, ABC,
+│   │   │                    # aging (FIFO), turnover, value change, supplier
+│   │   │                    # scores, receivables aging, capacity
+│   │   ├── insights.ts      # briefing rules → ranked alerts (Business.md §9)
 │   │   ├── result.ts        # Result<T> = { ok: true, state } | { ok: false, error }
 │   │   └── __tests__/       # vitest specs
 │   ├── store/
@@ -150,9 +161,25 @@ export function receivePurchase(s: InventoryState, poId: ID, now: Date): Result 
 
 Because functions take state and return new state, a failure part-way simply discards `next`. That is how NFR-04 (no half-applied actions) is guaranteed without transactions.
 
-### 4.3 Selectors
+### 4.3 Selectors and analytics
 
-Derived values (stock status, KPIs, low-stock list, report aggregates) are computed by pure selectors in `selectors.ts`, never stored. Components use them through the store with `useMemo` or Zustand's `useShallow` to avoid needless re-renders.
+Derived values are computed by pure functions and never stored. That covers stock status, KPIs, the needs-reordering list and report aggregates in `selectors.ts`, and days of cover, reorder point, ABC, aging, turnover and supplier scores in `analytics.ts`. Components use them through the store with `useMemo` or Zustand's `useShallow` to avoid needless re-renders.
+
+```ts
+// analytics.ts — all take state + a clock, return plain data
+dailyRate(s, itemId, days = 28): number
+daysOfCover(s, itemId): number | null
+health(s, itemId): 'out' | 'low' | 'overstock' | 'healthy'
+suggestedReorderPoint(s, itemId): { value: number; rate: number; lead: number; safety: number }
+abcClasses(s, days = 90): Record<ID, 'A' | 'B' | 'C'>
+stockAging(s): { bucket: '0-30' | '31-60' | '61-90' | '90+'; value: number }[]   // FIFO over PURCHASE_IN
+turnover(s, period): { overall: number; byCategory: Record<string, number> }
+valueChange(s, from, to): { open; received; soldAtCost; adjustments; close }      // must reconcile
+supplierScores(s, days = 90): { supplierId; pos; onTimePct; avgLead; promisedLead; spend }[]
+receivablesByAge(s): { bucket; value }[]
+```
+
+**One source per number.** A chart, its table view, the KPI tile and the briefing all read the same selector, so they cannot disagree. Expensive ones (aging, ABC) are memoised on `state.movements.length` and the period.
 
 ## 5. Store layer
 
@@ -211,18 +238,40 @@ Components and domain code stay unchanged — that is the point of the layering.
 
 Feature components compose these; they read from the store and call store actions, nothing more.
 
+### 8.1 Chart kit
+
+| Component | Built with | Used for |
+|---|---|---|
+| `ChartCard` | Tailwind | Title, subtitle, legend, optional `InsightNote`, **View as table** toggle; every chart sits in one |
+| `Sparkline` | SVG polyline | KPI tiles (8 points, last point marked) |
+| `StackedBar` | flex divs | Value by category/godown, aging, receivables, health; 2 px gaps, legend with ₹ and % |
+| `Donut` | CSS `conic-gradient` | Stock health (≤ 4 segments) |
+| `GroupedBars` | Recharts `BarChart` | Sales vs purchases, weekly demand |
+| `StepLine` | Recharts `LineChart` (`type="stepAfter"`) + `ReferenceLine`/`ReferenceArea` | Item stock level with reorder band and projected delivery |
+| `Waterfall` | Recharts stacked bars with an invisible base | Stock-value change |
+| `Heatmap` | CSS grid | Sales by weekday × week (sequential teal ramp) |
+| `Pareto` | Recharts `ComposedChart` (bars + line) | ABC analysis |
+| `TargetBars` | divs | Supplier on-time, turnover, margin, each with a target tick |
+| `Timeline` | absolutely-positioned divs | Arrivals in the next 14 days |
+| `TransferFlow` | flex boxes + CSS arrows | Godown-to-godown movement |
+
+Each chart takes **already-computed data** from a selector. No chart does arithmetic beyond scaling. Tooltips come from one shared `ChartTooltip`, and colours come from `chartTokens` (Design.md §8).
+
 ## 9. Quality
 
 - **TypeScript strict**, `noUncheckedIndexedAccess` on.
 - **ESLint** (`next/core-web-vitals`) + **Prettier**.
 - **Vitest** specs for: `applyMovement` never negative; receive adds exact quantities; invoice blocked over stock (incl. duplicate lines); cancel invoiced returns stock; paid cannot be cancelled; transfer is two-sided; status thresholds; GST rounding; seed replays to current stock.
+- **Analytics specs:** health order (Out → Low → Overstock → Healthy); reorder point for the Tawa example equals 12; ABC splits sum to 100% with A = first 70%; aging is FIFO and its buckets sum to stock value; the value-change waterfall reconciles exactly; supplier on-time counts only received POs.
+- **Reference-figures test:** loads the seed and asserts every value in Business.md §10.3, so the screens and the documents never drift apart.
 - No business logic in components — reviewed by grepping components for direct `stock[` access.
 
 ## 10. Performance
 
 - Server component layouts; client components only where interactive.
 - `next/font` for Geist (no FOUT/CLS).
-- Recharts loaded with `next/dynamic` on Dashboard and Reports only.
+- Recharts loaded with `next/dynamic` on Dashboard, Item detail and Reports only; the plain-div charts (stacked bars, donut, heatmap, timeline) need no JS library and render on the server.
+- Analytics selectors are memoised; aging and ABC run over ~90 days of movements (a few hundred rows), well under 5 ms.
 - Lists are small (≤ ~200 rows in seed); virtualisation not needed but `DataTable` keeps rows memoised.
 
 ## 11. Deployment

@@ -137,7 +137,8 @@ export function CommandMenu() {
                     <Item value="sales orders invoices" icon={ReceiptText} onSelect={() => go("/sales")}>Sales</Item>
                     <Item value="purchases purchase orders" icon={ShoppingCart} onSelect={() => go("/purchases")}>Purchases</Item>
                     <Item value="stock items" icon={Package} onSelect={() => go("/stock")}>Stock</Item>
-                    <Item value="low stock items" icon={Package} onSelect={() => go("/stock?status=attention")}>Low and out-of-stock items</Item>
+                    <Item value="low out of stock reorder point items" icon={Package} onSelect={() => go("/stock?status=attention")}>Low and out-of-stock items</Item>
+                    <Item value="overstock overstocked items" icon={Package} onSelect={() => go("/stock?health=overstock")}>Overstocked items</Item>
                     <Item value="reports" icon={BarChart3} onSelect={() => go("/reports")}>Reports</Item>
                     <Item value="godowns warehouses" icon={Warehouse} onSelect={() => go("/godowns")}>Godowns</Item>
                     <Item value="transfers" icon={ArrowLeftRight} onSelect={() => go("/transfers")}>Transfers</Item>

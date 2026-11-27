@@ -2,25 +2,44 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CircleCheck, Copy, Download, Ellipsis, Eye, Plus, Printer, ReceiptText, SearchX } from "lucide-react";
+import {
+  CircleCheck,
+  Copy,
+  Download,
+  Ellipsis,
+  Eye,
+  Plus,
+  Printer,
+  ReceiptText,
+  SearchX,
+} from "lucide-react";
 import { useMemo } from "react";
 import { toast } from "sonner";
 import { Hydrated, Page, PageHeader } from "@/components/layout/page";
-import { DateRangeFilter, rangeFromParams } from "@/components/shared/date-range";
-import { ClearFilters, FilterBar, FilterSelect, SearchInput, Tabs } from "@/components/shared/filters";
+import { DateRangeFilter } from "@/components/shared/date-range";
+import { listDateRange } from "@/components/shared/order-parts";
+import {
+  ClearFilters,
+  FilterBar,
+  FilterSelect,
+  SearchInput,
+  Tabs,
+} from "@/components/shared/filters";
 import { SaleBadge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, TwoLine, type Column, type SortDir } from "@/components/ui/data-table";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
-import { EmptyState, MiniStat } from "@/components/ui/misc";
+import { EmptyState } from "@/components/ui/misc";
 import { downloadCSV } from "@/lib/csv";
-import { inRange, startOfMonthIST } from "@/lib/domain/dates";
+import { inRange } from "@/lib/domain/dates";
 import { grandTotal, subtotal } from "@/lib/domain/money";
 import { stockShortfalls } from "@/lib/domain/sales";
-import { daysLate, isOverdue, receivables, saleDisplayStatus, saleTabCounts, salesBetween } from "@/lib/domain/selectors";
+import { daysLate, isOverdue, saleDisplayStatus, saleTabCounts } from "@/lib/domain/selectors";
 import type { SalesOrder } from "@/lib/domain/types";
-import { formatDate, formatINR, formatINR0, formatShortDate, plural } from "@/lib/format";
+import { formatDate, formatINR, formatINR0, formatShortDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { OrderPipelineCard, UnpaidByAgeCard } from "./sales-overview";
 import { useNow } from "@/lib/hooks/use-now";
 import { useGodownFilter } from "@/lib/hooks/use-godown-filter";
 import { useUrlFilters } from "@/lib/hooks/use-url-filters";
@@ -33,7 +52,8 @@ function RowActions({ so }: { so: SalesOrder }) {
   const data = useInventory();
   const invoiceSale = useInventory((s) => s.invoiceSale);
   const markPaid = useInventory((s) => s.markPaid);
-  const canInvoice = so.status === "draft" && stockShortfalls(data, so.godownId, so.lines).length === 0;
+  const canInvoice =
+    so.status === "draft" && stockShortfalls(data, so.godownId, so.lines).length === 0;
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -51,7 +71,8 @@ function RowActions({ so }: { so: SalesOrder }) {
             disabled={!canInvoice}
             onSelect={() => {
               const r = invoiceSale(so.id);
-              if (r.ok) toast.success(`Invoice ${so.id} created`, { description: "Stock updated." });
+              if (r.ok)
+                toast.success(`Invoice ${so.id} created`, { description: "Stock updated." });
               else toast.error(r.error.message);
             }}
           >
@@ -63,7 +84,10 @@ function RowActions({ so }: { so: SalesOrder }) {
             icon={<CircleCheck />}
             onSelect={() => {
               const r = markPaid(so.id);
-              if (r.ok) toast.success(`${so.id} marked paid`, { description: formatINR(grandTotal(so.lines)) });
+              if (r.ok)
+                toast.success(`${so.id} marked paid`, {
+                  description: formatINR(grandTotal(so.lines)),
+                });
               else toast.error(r.error.message);
             }}
           >
@@ -94,15 +118,13 @@ function SalesListContent() {
   const customer = get("customer", "all");
   const gf = useGodownFilter();
   const godown = gf.value;
-  const range = get("range");
-  const from = get("from");
-  const to = get("to");
+  const dates = listDateRange(get, set, now);
   const sortKey = get("sort", "id");
   const sortDir = get("dir", "desc") as SortDir;
   const page = Number(get("page", "1")) || 1;
 
   const all = useMemo(() => Object.values(data.sales), [data.sales]);
-  const dateRange = rangeFromParams(range, from, to, now);
+  const dateRange = dates.dateRange;
   const needle = q.toLowerCase();
   const base = all.filter(
     (so) =>
@@ -119,11 +141,8 @@ function SalesListContent() {
   );
 
   const scope = godown === "all" ? "all" : godown;
-  const mtd = salesBetween(data, startOfMonthIST(now), now, scope);
-  const rec = receivables(data, now, scope);
-  const drafts = all.filter((s) => s.status === "draft" && (scope === "all" || s.godownId === scope)).length;
 
-  const filtersActive = !!q || customer !== "all" || !!range || !gf.isDefault;
+  const filtersActive = !!q || customer !== "all" || !dates.isDefault || !gf.isDefault;
 
   const columns: Column<SalesOrder>[] = [
     {
@@ -131,7 +150,10 @@ function SalesListContent() {
       header: "Order no.",
       sortValue: (so) => so.id,
       render: (so) => (
-        <Link href={`/sales/${so.id}`} className="font-mono text-[13px] font-medium text-brand-700 hover:text-brand-800">
+        <Link
+          href={`/sales/${so.id}`}
+          className="font-mono text-[13px] font-medium text-brand-700 hover:text-brand-800"
+        >
           {so.id}
         </Link>
       ),
@@ -140,12 +162,46 @@ function SalesListContent() {
       key: "customer",
       header: "Customer",
       sortValue: (so) => data.customers[so.customerId]?.name ?? "",
-      render: (so) => <TwoLine primary={data.customers[so.customerId]?.name} secondary={data.customers[so.customerId]?.city} />,
+      render: (so) => (
+        <TwoLine
+          primary={data.customers[so.customerId]?.name}
+          secondary={data.customers[so.customerId]?.city}
+        />
+      ),
     },
-    { key: "godown", header: "Godown", hideBelow: "lg", sortValue: (so) => so.godownId, render: (so) => data.godowns[so.godownId]?.name },
-    { key: "date", header: "Date", hideBelow: "md", sortValue: (so) => so.orderDate, render: (so) => formatDate(so.orderDate) },
-    { key: "items", header: "Items", align: "right", hideBelow: "lg", sortValue: (so) => so.lines.length, render: (so) => so.lines.length },
-    { key: "amount", header: "Amount", align: "right", sortValue: (so) => grandTotal(so.lines), render: (so) => formatINR(grandTotal(so.lines)) },
+    {
+      key: "godown",
+      header: "Godown",
+      hideBelow: "lg",
+      sortValue: (so) => so.godownId,
+      render: (so) => data.godowns[so.godownId]?.name,
+    },
+    {
+      key: "date",
+      header: "Date",
+      hideBelow: "md",
+      sortValue: (so) => so.orderDate,
+      render: (so) => formatDate(so.orderDate),
+    },
+    {
+      key: "items",
+      header: "Items",
+      align: "right",
+      hideBelow: "lg",
+      sortValue: (so) => so.lines.length,
+      render: (so) => so.lines.length,
+    },
+    {
+      key: "amount",
+      header: "Amount",
+      align: "right",
+      sortValue: (so) => grandTotal(so.lines),
+      render: (so) => (
+        <span className={cn(so.status === "cancelled" && "text-ink-400 line-through")}>
+          {formatINR(grandTotal(so.lines))}
+        </span>
+      ),
+    },
     {
       key: "status",
       header: "Status",
@@ -158,18 +214,40 @@ function SalesListContent() {
             {d === "invoiced" && so.dueDate ? (
               <span className="text-[12px] text-ink-500">Due {formatShortDate(so.dueDate)}</span>
             ) : d === "overdue" ? (
-              <span className="text-[12px] text-danger">{daysLate(so.dueDate!, now)} days late</span>
+              <span className="text-[12px] text-danger">
+                {daysLate(so.dueDate!, now)} days late
+              </span>
             ) : null}
           </div>
         );
       },
     },
-    { key: "actions", header: "Actions", srHeader: "Actions", align: "right", render: (so) => <RowActions so={so} /> },
+    {
+      key: "actions",
+      header: "Actions",
+      srHeader: "Actions",
+      align: "right",
+      render: (so) => <RowActions so={so} />,
+    },
   ];
 
   const exportCsv = () =>
     downloadCSV("sales-orders", [
-      ["Order no.", "Customer", "City", "Godown", "Order date", "Invoiced", "Due", "Paid", "Items", "Subtotal", "GST", "Total", "Status"],
+      [
+        "Order no.",
+        "Customer",
+        "City",
+        "Godown",
+        "Order date",
+        "Invoiced",
+        "Due",
+        "Paid",
+        "Items",
+        "Subtotal",
+        "GST",
+        "Total",
+        "Status",
+      ],
       ...rows.map((so) => {
         const sub = subtotal(so.lines);
         const total = grandTotal(so.lines);
@@ -209,16 +287,9 @@ function SalesListContent() {
           </>
         }
       />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <MiniStat label="Invoiced this month" value={formatINR0(mtd.total)} sub={plural(mtd.count, "invoice")} />
-        <MiniStat label="Awaiting payment" value={formatINR0(rec.outstanding)} sub={plural(rec.outstandingCount, "invoice")} />
-        <MiniStat
-          label="Overdue"
-          value={formatINR0(rec.overdue)}
-          sub={rec.overdueCount ? `${plural(rec.overdueCount, "invoice")} · up to ${rec.maxDaysLate} days late` : "Nothing overdue"}
-          subTone={rec.overdueCount ? "danger" : undefined}
-        />
-        <MiniStat label="Drafts" value={drafts} sub="Not yet affecting stock" />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <OrderPipelineCard data={data} now={now} scope={scope} />
+        <UnpaidByAgeCard data={data} now={now} scope={scope} />
       </div>
       <Card className="overflow-hidden">
         <Tabs<TabKey>
@@ -235,7 +306,12 @@ function SalesListContent() {
           ]}
         />
         <FilterBar className="border-b border-ink-200">
-          <SearchInput value={q} onChange={(v) => set({ q: v })} placeholder="Order no. or customer" label="Search orders" />
+          <SearchInput
+            value={q}
+            onChange={(v) => set({ q: v })}
+            placeholder="Order no. or customer"
+            label="Search orders"
+          />
           <FilterSelect
             label="Customer"
             value={customer}
@@ -250,8 +326,17 @@ function SalesListContent() {
             onChange={gf.set}
             options={Object.values(data.godowns).map((g) => ({ value: g.id, label: g.name }))}
           />
-          <DateRangeFilter range={range} from={from} to={to} now={now} onChange={(v) => set(v)} />
-          <ClearFilters show={filtersActive} onClick={() => clear(["q", "customer", "godown", "range", "from", "to"])} />
+          <DateRangeFilter
+            range={dates.range}
+            from={dates.from}
+            to={dates.to}
+            now={now}
+            onChange={dates.onChange}
+          />
+          <ClearFilters
+            show={filtersActive}
+            onClick={() => clear(["q", "customer", "godown", "range", "from", "to"])}
+          />
         </FilterBar>
         <DataTable
           columns={columns}
@@ -283,7 +368,11 @@ function SalesListContent() {
               icon={ReceiptText}
               title="No sales orders yet"
               description="Create your first order. Drafts don't touch stock until you invoice."
-              action={<ButtonLink variant="primary" href="/sales/new">New sales order</ButtonLink>}
+              action={
+                <ButtonLink variant="primary" href="/sales/new">
+                  New sales order
+                </ButtonLink>
+              }
             />
           }
           noResults={
@@ -291,7 +380,15 @@ function SalesListContent() {
               icon={SearchX}
               title="No orders match"
               description="Try a different order number or customer, or clear the filters."
-              action={<Button onClick={() => clear(["q", "customer", "godown", "range", "from", "to", "status"])}>Clear filters</Button>}
+              action={
+                <Button
+                  onClick={() =>
+                    clear(["q", "customer", "godown", "range", "from", "to", "status"])
+                  }
+                >
+                  Clear filters
+                </Button>
+              }
             />
           }
         />

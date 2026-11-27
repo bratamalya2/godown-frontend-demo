@@ -4,19 +4,28 @@ import Link from "next/link";
 import { Download, Plus, SearchX, ShoppingCart } from "lucide-react";
 import { useMemo } from "react";
 import { Hydrated, Page, PageHeader } from "@/components/layout/page";
-import { DateRangeFilter, rangeFromParams } from "@/components/shared/date-range";
-import { ClearFilters, FilterBar, FilterSelect, SearchInput, Tabs } from "@/components/shared/filters";
-import { Badge, POBadge } from "@/components/ui/badge";
+import { DateRangeFilter } from "@/components/shared/date-range";
+import { listDateRange } from "@/components/shared/order-parts";
+import {
+  ClearFilters,
+  FilterBar,
+  FilterSelect,
+  SearchInput,
+  Tabs,
+} from "@/components/shared/filters";
+import { POBadge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, TwoLine, type Column, type SortDir } from "@/components/ui/data-table";
-import { EmptyState, MiniStat } from "@/components/ui/misc";
+import { EmptyState } from "@/components/ui/misc";
 import { downloadCSV } from "@/lib/csv";
-import { inRange, isSameMonthIST } from "@/lib/domain/dates";
+import { inRange } from "@/lib/domain/dates";
 import { grandTotal } from "@/lib/domain/money";
 import { isLate, purchaseTabCounts } from "@/lib/domain/selectors";
 import type { PurchaseOrder } from "@/lib/domain/types";
-import { formatDate, formatINR, formatINR0, formatLakh, formatNumber, formatShortDate, plural } from "@/lib/format";
+import { formatDate, formatINR, formatINR0, formatShortDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { ArrivalsCard, deliveryText, PurchaseKpis, SuppliersOnTimeCard } from "./purchase-overview";
 import { useNow } from "@/lib/hooks/use-now";
 import { useGodownFilter } from "@/lib/hooks/use-godown-filter";
 import { useUrlFilters } from "@/lib/hooks/use-url-filters";
@@ -34,15 +43,13 @@ function PurchaseListContent() {
   const supplier = get("supplier", "all");
   const gf = useGodownFilter();
   const godown = gf.value;
-  const range = get("range");
-  const from = get("from");
-  const to = get("to");
+  const dates = listDateRange(get, set, now);
   const sortKey = get("sort", "id");
   const sortDir = get("dir", "desc") as SortDir;
   const page = Number(get("page", "1")) || 1;
 
   const all = useMemo(() => Object.values(data.purchases), [data.purchases]);
-  const dateRange = rangeFromParams(range, from, to, now);
+  const dateRange = dates.dateRange;
   const needle = q.toLowerCase();
   const base = all.filter(
     (po) =>
@@ -58,14 +65,7 @@ function PurchaseListContent() {
     status === "all" ? true : status === "late" ? isLate(po, now) : po.status === status,
   );
 
-  const pending = all.filter((p) => p.status === "pending" && (godown === "all" || p.godownId === godown));
-  const late = pending.filter((p) => isLate(p, now));
-  const receivedMonth = all.filter(
-    (p) => p.status === "received" && p.receivedAt && isSameMonthIST(p.receivedAt, now) && (godown === "all" || p.godownId === godown),
-  );
-  const onOrderUnits = pending.reduce((a, p) => a + p.lines.reduce((s, l) => s + l.qty, 0), 0);
-
-  const filtersActive = !!q || supplier !== "all" || !!range || !gf.isDefault;
+  const filtersActive = !!q || supplier !== "all" || !dates.isDefault || !gf.isDefault;
 
   const columns: Column<PurchaseOrder>[] = [
     {
@@ -73,7 +73,10 @@ function PurchaseListContent() {
       header: "PO no.",
       sortValue: (po) => po.id,
       render: (po) => (
-        <Link href={`/purchases/${po.id}`} className="font-mono text-[13px] font-medium text-brand-700 hover:text-brand-800">
+        <Link
+          href={`/purchases/${po.id}`}
+          className="font-mono text-[13px] font-medium text-brand-700 hover:text-brand-800"
+        >
           {po.id}
         </Link>
       ),
@@ -82,40 +85,99 @@ function PurchaseListContent() {
       key: "supplier",
       header: "Supplier",
       sortValue: (po) => data.suppliers[po.supplierId]?.name ?? "",
-      render: (po) => <TwoLine primary={data.suppliers[po.supplierId]?.name} secondary={data.suppliers[po.supplierId]?.city} />,
+      render: (po) => (
+        <TwoLine
+          primary={data.suppliers[po.supplierId]?.name}
+          secondary={data.suppliers[po.supplierId]?.city}
+        />
+      ),
     },
-    { key: "godown", header: "Godown", hideBelow: "lg", sortValue: (po) => po.godownId, render: (po) => data.godowns[po.godownId]?.name },
-    { key: "date", header: "Order date", hideBelow: "md", sortValue: (po) => po.orderDate, render: (po) => formatDate(po.orderDate) },
+    {
+      key: "godown",
+      header: "Godown",
+      hideBelow: "lg",
+      sortValue: (po) => po.godownId,
+      render: (po) => data.godowns[po.godownId]?.name,
+    },
+    {
+      key: "date",
+      header: "Ordered",
+      hideBelow: "md",
+      sortValue: (po) => po.orderDate,
+      render: (po) => formatShortDate(po.orderDate),
+    },
     {
       key: "expected",
-      header: "Expected",
+      header: "Delivery",
       hideBelow: "md",
       sortValue: (po) => po.receivedAt ?? po.expectedDate,
-      render: (po) =>
-        po.status === "received" ? (
-          <span className="text-ink-500">Received {formatShortDate(po.receivedAt!)}</span>
-        ) : po.status === "cancelled" ? (
-          <span className="text-ink-400">—</span>
-        ) : (
-          <span className="inline-flex items-center gap-2">
-            {formatDate(po.expectedDate)}
-            {isLate(po, now) ? <Badge tone="danger">Late</Badge> : null}
-          </span>
-        ),
+      render: (po) => {
+        const d = deliveryText(po, now);
+        if (po.status === "cancelled") return <span className="text-ink-400">—</span>;
+        return (
+          <div className="flex flex-col">
+            <span className="text-ink-950">{d.main}</span>
+            {d.sub ? (
+              <span
+                className={cn(
+                  "text-[12px]",
+                  d.subTone === "danger"
+                    ? "text-danger"
+                    : d.subTone === "success"
+                      ? "text-success"
+                      : "text-ink-500",
+                )}
+              >
+                {d.sub}
+              </span>
+            ) : null}
+          </div>
+        );
+      },
     },
-    { key: "items", header: "Items", align: "right", hideBelow: "lg", sortValue: (po) => po.lines.length, render: (po) => po.lines.length },
-    { key: "amount", header: "Amount", align: "right", sortValue: (po) => grandTotal(po.lines), render: (po) => formatINR(grandTotal(po.lines)) },
+    {
+      key: "items",
+      header: "Items",
+      align: "right",
+      hideBelow: "lg",
+      sortValue: (po) => po.lines.length,
+      render: (po) => po.lines.length,
+    },
+    {
+      key: "amount",
+      header: "Amount",
+      align: "right",
+      sortValue: (po) => grandTotal(po.lines),
+      render: (po) => (
+        <span className={cn(po.status === "cancelled" && "text-ink-400 line-through")}>
+          {formatINR(grandTotal(po.lines))}
+        </span>
+      ),
+    },
     {
       key: "status",
       header: "Status",
-      sortValue: (po) => po.status,
-      render: (po) => <POBadge status={po.status} />,
+      sortValue: (po) => (isLate(po, now) ? "late" : po.status),
+      render: (po) => <POBadge status={isLate(po, now) ? "late" : po.status} />,
     },
   ];
 
   const exportCsv = () =>
     downloadCSV("purchase-orders", [
-      ["PO no.", "Supplier", "Godown", "Order date", "Expected", "Received", "Items", "Units", "Subtotal", "GST", "Total", "Status"],
+      [
+        "PO no.",
+        "Supplier",
+        "Godown",
+        "Order date",
+        "Expected",
+        "Received",
+        "Items",
+        "Units",
+        "Subtotal",
+        "GST",
+        "Total",
+        "Status",
+      ],
       ...rows.map((po) => {
         const sub = po.lines.reduce((a, l) => a + l.qty * l.unitCost, 0);
         const total = grandTotal(po.lines);
@@ -140,7 +202,7 @@ function PurchaseListContent() {
     <Page>
       <PageHeader
         title="Purchase orders"
-        description="Receiving a purchase order adds its items to the godown. Pending orders count as “on order”."
+        description="Receiving a purchase order adds its stock to the chosen godown."
         actions={
           <>
             <Button onClick={exportCsv} disabled={!rows.length}>
@@ -154,20 +216,10 @@ function PurchaseListContent() {
           </>
         }
       />
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <MiniStat label="Pending" value={formatLakh(pending.reduce((a, p) => a + grandTotal(p.lines), 0))} sub={plural(pending.length, "order")} />
-        <MiniStat
-          label="Late"
-          value={late.length}
-          sub={late[0] ? `${late[0].id} was due ${formatShortDate(late[0].expectedDate)}` : "Nothing overdue"}
-          subTone={late.length ? "warning" : undefined}
-        />
-        <MiniStat label="On order" value={formatNumber(onOrderUnits)} sub="units across pending POs" />
-        <MiniStat
-          label="Received this month"
-          value={formatINR0(receivedMonth.reduce((a, p) => a + grandTotal(p.lines), 0))}
-          sub={plural(receivedMonth.length, "delivery", "deliveries")}
-        />
+      <PurchaseKpis data={data} now={now} scope={godown === "all" ? "all" : godown} />
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <ArrivalsCard data={data} now={now} />
+        <SuppliersOnTimeCard data={data} now={now} />
       </div>
       <Card className="overflow-hidden">
         <Tabs<TabKey>
@@ -183,7 +235,12 @@ function PurchaseListContent() {
           ]}
         />
         <FilterBar className="border-b border-ink-200">
-          <SearchInput value={q} onChange={(v) => set({ q: v })} placeholder="PO no. or supplier" label="Search purchase orders" />
+          <SearchInput
+            value={q}
+            onChange={(v) => set({ q: v })}
+            placeholder="PO no. or supplier"
+            label="Search purchase orders"
+          />
           <FilterSelect
             label="Supplier"
             value={supplier}
@@ -196,8 +253,17 @@ function PurchaseListContent() {
             onChange={gf.set}
             options={Object.values(data.godowns).map((g) => ({ value: g.id, label: g.name }))}
           />
-          <DateRangeFilter range={range} from={from} to={to} now={now} onChange={(v) => set(v)} />
-          <ClearFilters show={filtersActive} onClick={() => clear(["q", "supplier", "godown", "range", "from", "to"])} />
+          <DateRangeFilter
+            range={dates.range}
+            from={dates.from}
+            to={dates.to}
+            now={now}
+            onChange={dates.onChange}
+          />
+          <ClearFilters
+            show={filtersActive}
+            onClick={() => clear(["q", "supplier", "godown", "range", "from", "to"])}
+          />
         </FilterBar>
         <DataTable
           columns={columns}
@@ -218,7 +284,10 @@ function PurchaseListContent() {
                   <span className="font-mono">{po.id}</span> · {data.suppliers[po.supplierId]?.name}
                 </span>
                 <span className="text-[12px] text-ink-500">
-                  {formatINR0(grandTotal(po.lines))} · {po.status === "pending" ? `due ${formatShortDate(po.expectedDate)}` : formatShortDate(po.orderDate)}
+                  {formatINR0(grandTotal(po.lines))} ·{" "}
+                  {po.status === "pending"
+                    ? `due ${formatShortDate(po.expectedDate)}`
+                    : formatShortDate(po.orderDate)}
                 </span>
               </div>
               <POBadge status={isLate(po, now) ? "late" : po.status} />
@@ -229,7 +298,11 @@ function PurchaseListContent() {
               icon={ShoppingCart}
               title="No purchase orders yet"
               description="Create your first PO to start receiving stock."
-              action={<ButtonLink variant="primary" href="/purchases/new">New purchase order</ButtonLink>}
+              action={
+                <ButtonLink variant="primary" href="/purchases/new">
+                  New purchase order
+                </ButtonLink>
+              }
             />
           }
           noResults={
@@ -237,7 +310,15 @@ function PurchaseListContent() {
               icon={SearchX}
               title="No purchase orders match"
               description="Try a different PO number or supplier, or clear the filters."
-              action={<Button onClick={() => clear(["q", "supplier", "godown", "range", "from", "to", "status"])}>Clear filters</Button>}
+              action={
+                <Button
+                  onClick={() =>
+                    clear(["q", "supplier", "godown", "range", "from", "to", "status"])
+                  }
+                >
+                  Clear filters
+                </Button>
+              }
             />
           }
         />

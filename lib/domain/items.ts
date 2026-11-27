@@ -27,7 +27,7 @@ function validate(s: InventoryState, input: ItemInput, selfId?: ID): Result | nu
     return fail("BAD_AMOUNT", "Enter a valid amount.", { field: "sellPrice" });
   }
   if (!Number.isInteger(input.minLevel) || input.minLevel < 0) {
-    return fail("BAD_QTY", "Minimum level must be a whole number.", { field: "minLevel" });
+    return fail("BAD_QTY", "Reorder point must be a whole number.", { field: "minLevel" });
   }
   if (!s.suppliers[input.preferredSupplierId]) {
     return fail("MISSING_FIELD", "Choose a supplier.", { field: "preferredSupplierId" });

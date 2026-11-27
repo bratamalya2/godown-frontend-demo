@@ -26,7 +26,7 @@ import { Kbd } from "@/components/ui/misc";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { grandTotal } from "@/lib/domain/money";
 import { daysLate, isOverdue, lowStockAlerts, pendingPurchases } from "@/lib/domain/selectors";
-import { formatINR0 } from "@/lib/format";
+import { formatINR0, formatShortDate } from "@/lib/format";
 import { useNow } from "@/lib/hooks/use-now";
 import { useInventory } from "@/lib/store/inventory-store";
 import { useUI } from "@/lib/store/ui-store";
@@ -59,7 +59,8 @@ function useCrumbs(): { label: string; href?: string; mono?: boolean }[] {
   let mono = false;
   if (id === "new") {
     label = root === "sales" ? "New sales order" : root === "purchases" ? "New purchase order" : "Add item";
-  } else if (root === "stock") label = items[decoded]?.name ?? "Item";
+  } else if (root === "reports") label = decoded.charAt(0).toUpperCase() + decoded.slice(1);
+  else if (root === "stock") label = items[decoded]?.name ?? "Item";
   else if (root === "godowns") label = godowns[decoded]?.name ?? "Godown";
   else if (root === "customers") label = customers[decoded]?.name ?? "Customer";
   else if (root === "suppliers") label = suppliers[decoded]?.name ?? "Supplier";
@@ -148,7 +149,9 @@ export function NotificationsButton() {
                     <TriangleAlert className={cn("mt-0.5 size-4 shrink-0", a.status === "out" ? "text-danger" : "text-warning")} aria-hidden />
                     <span className="text-small text-ink-700">
                       <b className="font-medium text-ink-950">{a.item.name}</b>{" "}
-                      {a.status === "out" ? "is out of stock" : `is low · ${a.total} left, min ${a.item.minLevel}`}
+                      {a.status === "out"
+                        ? "is out of stock"
+                        : `reached its reorder point · ${a.total} left, reorder at ${a.item.minLevel}`}
                     </span>
                   </Link>
                 </Popover.Close>
@@ -174,7 +177,7 @@ export function NotificationsButton() {
                     <Clock className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
                     <span className="text-small text-ink-700">
                       <b className="font-mono font-medium text-ink-950">{po.id}</b> is late · was due{" "}
-                      {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" }).format(new Date(po.expectedDate))}
+                      {formatShortDate(po.expectedDate)}
                     </span>
                   </Link>
                 </Popover.Close>
